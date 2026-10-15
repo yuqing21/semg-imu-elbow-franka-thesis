@@ -1,0 +1,42 @@
+{
+  "connection_check_seconds": 2.0,
+  "clock": {
+    "device_timestamp_unit": "sEMG device_time_us is microseconds; inference uses host seconds",
+    "emg_imu_share_clock": false,
+    "host_clock": "time.monotonic"
+  },
+  "emg": {
+    "device": "Arduino ADC with six envelope-mode sEMG channels",
+    "serial_port": "COM5",
+    "baudrate": 115200,
+    "source_is_envelope": true,
+    "sample_rate_hz": 450,
+    "minimum_total_rate_hz": 420,
+    "channel_map": {
+      "emg_1_chest": "Arduino A0 / CH1 / pectoralis major",
+      "emg_2_middle_deltoid": "Arduino A1 / CH2 / middle deltoid",
+      "emg_4_triceps": "Arduino A3 / CH4 / triceps brachii",
+      "emg_6_anterior_deltoid": "Arduino A5 / CH6 / anterior deltoid"
+    }
+  },
+  "upper_arm_imu": {
+    "vendor": "WitMotion",
+    "model": "WT9011DCL-BT50",
+    "role": "IMU2 upper arm",
+    "ble_address": "",
+    "scan_timeout_s": 15,
+    "sample_rate_hz": 50,
+    "minimum_motion_rate_hz": 45,
+    "accelerometer_unit": "m/s^2",
+    "gyroscope_unit": "deg/s",
+    "axis_and_mounting": "Use the same upper-arm IMU2 placement and raw device axes as training",
+    "field_map": {
+      "acc_x": "RealtimePoseSample.acc_x_m_s2",
+      "acc_y": "RealtimePoseSample.acc_y_m_s2",
+      "acc_z": "RealtimePoseSample.acc_z_m_s2",
+      "gyro_x": "RealtimePoseSample.gyro_x_deg_s",
+      "gyro_y": "RealtimePoseSample.gyro_y_deg_s",
+      "gyro_z": "RealtimePoseSample.gyro_z_deg_s"
+    }
+  }
+}

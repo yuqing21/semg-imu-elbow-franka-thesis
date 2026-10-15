@@ -1,0 +1,2 @@
+-r ../multimodal_dataset_recorder/requirements-hardware.txt
+matplotlib>=3.8

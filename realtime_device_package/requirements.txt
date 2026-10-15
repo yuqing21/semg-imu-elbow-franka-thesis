@@ -1,0 +1,5 @@
+numpy>=1.24,<3
+pandas>=2.0,<3
+torch>=2.8,<2.11
+bleak==3.0.2
+pyserial>=3.5,<4

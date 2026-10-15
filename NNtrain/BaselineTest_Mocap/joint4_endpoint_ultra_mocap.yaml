@@ -1,0 +1,30 @@
+run:
+  name: ultra_mocap_joint4_endpoint_v1
+  seed: 42
+  output_root: BaselineTest_Mocap/outputs/formal/joint4_endpoint_v1
+
+data:
+  kind: prepared_npz
+  path: BaselineTest_Mocap/data/ultra_full_joint4_endpoint_v1.npz
+  dataset_version: opensim_joint4_endpoint_v1
+  semg_channels: 3
+  imu_channels: 36
+  output_dim: 4
+  window_steps: 50
+  num_workers: 0
+
+model:
+  type: dual_branch
+  conv_channels: 32
+  gru_hidden: 48
+  feature_dim: 64
+  dropout: 0.1
+
+training:
+  device: auto
+  batch_size: auto
+  epochs: 50
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  loss: huber
+  early_stopping_patience: 10

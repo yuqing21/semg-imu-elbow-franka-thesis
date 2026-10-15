@@ -1,0 +1,17 @@
+camera_fps: 30
+pose_backend: yolo_pose
+yolo_model_path: ./models/yolo26n-pose.pt
+yolo_minimum_confidence: 0.20
+yolo_maximum_prediction_frames: 6
+yolo_image_size: 320
+
+repetitions_per_action: 5
+cycle_seconds: 5.0
+countdown_seconds: 3
+
+minimum_camera_rate: 15.0
+minimum_valid_ratio: 0.90
+maximum_invalid_gap_s: 0.50
+maximum_short_gap_interpolation_s: 0.20
+output_root: ./NNtrain/data/validation/depth_ground_truth
+

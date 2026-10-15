@@ -1,0 +1,30 @@
+run:
+  name: ultra_mocap_joint3_shoulder_elbow_dual_branch_seed2026
+  seed: 2026
+  output_root: BaselineTest_Mocap/outputs/experiments/joint3_shoulder_elbow_ensemble_v1/seed2026
+
+data:
+  kind: prepared_npz
+  path: BaselineTest_Mocap/data/ultra_joint3_shoulder_elbow_v1.npz
+  dataset_version: opensim_joint3_shoulder_elbow_v1
+  semg_channels: 3
+  imu_channels: 36
+  output_dim: 3
+  window_steps: 50
+  num_workers: 0
+
+model:
+  type: dual_branch
+  conv_channels: 64
+  gru_hidden: 96
+  feature_dim: 128
+  dropout: 0.2
+
+training:
+  device: auto
+  batch_size: auto
+  epochs: 100
+  learning_rate: 0.0005
+  weight_decay: 0.0001
+  loss: huber
+  early_stopping_patience: 15

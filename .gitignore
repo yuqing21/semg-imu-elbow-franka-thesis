@@ -1,0 +1,55 @@
+# Private acquisitions, recordings and intermediate results
+**/data/
+!NNtrain/src/bishe_ai/data/
+**/newdata/
+**/datasets/
+**/results/
+**/outputs/
+**/output/
+**/logs/
+**/source_logs/
+*.jsonl
+*.csv
+*.tsv
+*.npy
+*.npz
+*.h5
+*.hdf5
+*.bag
+*.db3
+*.mcap
+# Trained models and third-party weights must be supplied separately
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.task
+# Local configuration and credentials
+device_config.json
+config.hardware.yaml
+.env
+.env.*
+*.pem
+*.key
+.local_keys/
+# Environments, builds and editors
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.cache/
+*.egg-info/
+build/
+dist/
+install/
+log/
+.artifact_build/
+.idea/
+.vscode/
+*.exe
+*.dll
+*.zip
+# The explicitly supplied comparison demo is the only bundled recording
+*.mp4
+!media/franka_depth_comparison_10_actions.mp4

@@ -1,0 +1,37 @@
+semg_pipeline:
+  ros__parameters:
+    use_sim_time: true
+    input_topic: /semg/input
+    processed_topic: /semg/processed
+    status_topic: /semg/status
+    joint_states_topic: /joint_states
+    enable_command: false
+    require_calibration_for_command: true
+    require_verified_source_age: true
+    mapping_file: ""
+    calibration_file: ""
+    audit_output: ""
+    command_rate_hz: 50.0
+    command_horizon_s: 0.2
+    max_trajectory_duration_s: 0.5
+    max_joint_state_age_s: 0.1
+    max_clock_stall_wall_s: 0.3
+    max_clock_jump_s: 0.5
+    require_full_buffer_frames: 200
+    max_gap_s: 0.1
+    max_rate_deg_s: 180.0
+    jump_threshold_deg: 20.0
+    jump_confirm_frames: 8
+    confirmation_spread_deg: 8.0
+    smoothing_tau_s: 0.12
+    max_source_age_s: 0.25
+    shoulder_source: model_raw
+semg_jsonl_source:
+  ros__parameters:
+    use_sim_time: true
+    input_topic: /semg/input
+    source_status_topic: /semg/source_status
+    source_mode: replay
+    input_file: ""
+    replay_rate: 1.0
+    tail_start_at_end: true

@@ -1,0 +1,8 @@
+numpy>=2.2,<3
+pandas>=2.2,<4
+scipy>=1.15,<2
+scikit-learn>=1.6,<2
+matplotlib>=3.10,<4
+PyYAML>=6.0,<7
+tqdm>=4.67,<5
+pytest>=8.3,<10

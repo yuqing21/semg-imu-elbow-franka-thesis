@@ -1,0 +1,35 @@
+run:
+  name: ultra_mocap_dynamic_v2_baseline
+  seed: 42
+  # 相对路径统一由 NNtrain 作为根目录解析。
+  # 正式权重、指标、图片和日志全部保存在 BaselineTest_Mocap 内。
+  output_root: BaselineTest_Mocap/outputs/formal/dynamic_v2
+
+data:
+  kind: prepared_npz
+  path: BaselineTest_Mocap/data/ultra_full_xyz_dynamic_v2.npz
+  dataset_version: dynamic_body_frame_v2
+  # ULTRA-MoCap：3 路 sEMG；6 个 IMU × (3 轴加速度 + 3 轴角速度)。
+  semg_channels: 3
+  imu_channels: 36
+  output_dim: 3
+  # 100 Hz 特征率下，500 ms 窗口包含 50 个时间步。
+  window_steps: 50
+  num_workers: 0
+
+model:
+  # 基准模型必须保持普通双分支融合，不加入 FFT 或拉普拉斯模块。
+  type: dual_branch
+  conv_channels: 32
+  gru_hidden: 48
+  feature_dim: 64
+  dropout: 0.1
+
+training:
+  device: auto
+  batch_size: auto
+  epochs: 50
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  loss: huber
+  early_stopping_patience: 10

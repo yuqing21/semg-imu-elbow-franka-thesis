@@ -1,0 +1,34 @@
+run:
+  name: ultra_mocap_joint8_fk_axis_heads_tuned_v1
+  seed: 42
+  output_root: BaselineTest_Mocap/outputs/experiments/joint8_fk_axis_heads_tuned_v1
+
+data:
+  kind: prepared_npz
+  path: BaselineTest_Mocap/data/ultra_full_joint8_xyz_v1.npz
+  dataset_version: opensim_joint8_xyz_multitask_v1
+  semg_channels: 3
+  imu_channels: 36
+  output_dim: 8
+  window_steps: 50
+  num_workers: 0
+
+# Independent final heads allow the difficult shoulder-rotation and
+# pronation/supination targets to specialize while retaining shared temporal features.
+model:
+  type: attention_gated_axis_heads
+  conv_channels: 64
+  gru_hidden: 96
+  feature_dim: 128
+  dropout: 0.25
+
+training:
+  device: auto
+  batch_size: auto
+  epochs: 100
+  learning_rate: 0.0003
+  weight_decay: 0.0001
+  loss: joint_fk_multitask
+  angle_loss_weight: 0.35
+  xyz_loss_weight: 0.65
+  early_stopping_patience: 20

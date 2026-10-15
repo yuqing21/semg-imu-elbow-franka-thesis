@@ -1,0 +1,30 @@
+run:
+  name: self_recorded_shoulder_elbow_demo
+  seed: 42
+  output_root: demo_outputs
+
+data:
+  kind: prepared_npz
+  path: data/processed/self_recorded_shoulder_elbow/shoulder_elbow_fusion_v1.npz
+  semg_channels: 5
+  imu_channels: 22
+  output_dim: 2
+  window_steps: 25
+  num_workers: 0
+
+model:
+  type: imu_only
+  conv_channels: 32
+  gru_hidden: 48
+  feature_dim: 64
+  dropout: 0.1
+
+training:
+  device: auto
+  batch_size: auto
+  epochs: 50
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  loss: huber
+  checkpoint_monitor: train_loss
+  early_stopping_patience: 10
