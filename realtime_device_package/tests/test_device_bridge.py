@@ -12,8 +12,13 @@ if str(PACKAGE_ROOT) not in sys.path:
 from device_bridge import FEATURES, load_device_config, make_record
 
 
-def test_example_config_matches_the_trained_input_contract() -> None:
-    config = load_device_config(PACKAGE_ROOT / "device_config.example.json")
+def test_example_config_matches_the_trained_input_contract(tmp_path) -> None:
+    config = json.loads((PACKAGE_ROOT / "device_config.example.json").read_text())
+    # Published template deliberately omits the owner's device identifier.
+    config['upper_arm_imu']['ble_address'] = '00:00:00:00:00:00'
+    configured = tmp_path / 'device_config.json'
+    configured.write_text(json.dumps(config))
+    config = load_device_config(configured)
     assert config["emg"]["source_is_envelope"] is True
     assert config["upper_arm_imu"]["role"] == "IMU2 upper arm"
     assert config["upper_arm_imu"]["accelerometer_unit"] == "m/s^2"

@@ -1,0 +1,8 @@
+{
+  "purpose": "Documentation only. NOT imported as a verified execution configuration.",
+  "source_url": "https://frankarobotics.github.io/docs/robot_specifications.html",
+  "checked_date": "2026-11-19",
+  "q_min_rad": [-2.9007,-1.8361,-2.9007,-3.0770,-2.8763,0.4398,-3.0508],
+  "q_max_rad": [2.9007,1.8361,2.9007,-0.1169,2.8763,4.6216,3.0508],
+  "warning": "Current official website table is not proof of the limits enforced by this specific robot system version. Existing Noetic FR3 rectangular bounds differ; never silently replace them or mark them verified."
+}

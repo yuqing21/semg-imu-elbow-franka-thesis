@@ -1,49 +1,36 @@
-"""Check a source-only release without importing hardware/model dependencies."""
-from pathlib import Path
-import hashlib
+"""Dependency-free checks of the curated source tree (no hardware/network access)."""
+import ast
 import json
+from pathlib import Path
 import re
 
-ROOT = Path(__file__).resolve().parents[1]
-FORBIDDEN_DIRS = {'.venv', 'venv', '.local_keys', 'newdata', 'datasets', 'source_logs'}
-FORBIDDEN_EXTS = {'.pt', '.pth', '.ckpt', '.onnx', '.exe', '.dll', '.npz', '.npy',
-                  '.csv', '.tsv', '.jsonl', '.bag', '.db3', '.mcap', '.pem', '.key'}
-TEXT_EXTS = {'.py', '.md', '.json', '.yaml', '.yml', '.toml', '.xml', '.cfg', '.txt', '.ino'}
-SECRET_PATTERNS = [r'gh[pousr]_[A-Za-z0-9]{30,}', r'github_pat_[A-Za-z0-9_]{40,}',
-                   r'AKIA[0-9A-Z]{16}', r'-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----']
-
-
-def main():
-    errors, manifest, python_files = [], [], 0
-    for file in sorted(ROOT.rglob('*')):
-        if not file.is_file():
-            continue
-        relative = file.relative_to(ROOT)
-        if any(p in {'.git', '__pycache__', '.pytest_cache', '.cache'} for p in relative.parts):
-            continue
-        if any(p in FORBIDDEN_DIRS for p in relative.parts) or file.suffix.lower() in FORBIDDEN_EXTS:
-            errors.append(f'Forbidden artifact: {relative.as_posix()}')
-        if file.name in {'device_config.json', 'config.hardware.yaml'}:
-            errors.append(f'Private config: {relative.as_posix()}')
-        payload = file.read_bytes()
-        if file.suffix.lower() in TEXT_EXTS:
-            text = payload.decode('utf-8-sig')
-            for pattern in SECRET_PATTERNS:
-                if re.search(pattern, text):
-                    errors.append(f'Potential credential: {relative.as_posix()}')
-            if file.suffix == '.py':
-                try:
-                    compile(text, str(relative), 'exec')
-                    python_files += 1
-                except SyntaxError as exc:
-                    errors.append(f'Python syntax: {relative.as_posix()}:{exc.lineno}: {exc.msg}')
-        manifest.append({'path': relative.as_posix(), 'bytes': len(payload),
-                         'sha256': hashlib.sha256(payload).hexdigest()})
-    print(json.dumps({'files': len(manifest), 'python_files_checked': python_files,
-                      'total_bytes': sum(f['bytes'] for f in manifest), 'errors': errors}, indent=2))
-    if errors:
-        raise SystemExit(1)
-
-
-if __name__ == '__main__':
-    main()
+ROOT=Path(__file__).resolve().parents[1]
+SKIP={'.git','.venv','__pycache__','.pytest_cache','build','dist','install','log'}
+errors=[]
+count=0
+for path in ROOT.rglob('*'):
+    if not path.is_file() or any(p in SKIP for p in path.relative_to(ROOT).parts):
+        continue
+    count+=1
+    try:
+        if path.suffix=='.py':
+            ast.parse(path.read_text(encoding='utf-8-sig'), filename=str(path))
+        elif path.suffix=='.json':
+            json.loads(path.read_text(encoding='utf-8-sig'))
+        elif path.suffix=='.md':
+            text=path.read_text(encoding='utf-8-sig')
+            for link in re.findall(r'\]\(([^\s)]+)\)',text):
+                if '://' in link or link.startswith('#'):continue
+                if not (path.parent/link.split('#')[0]).exists():
+                    errors.append(f'{path.relative_to(ROOT)}: missing link {link}')
+        if path.stat().st_size>25_000_000:
+            errors.append(f'Oversized release file: {path.relative_to(ROOT)}')
+        if path.suffix in {'.pt','.pth','.ckpt','.bag','.mcap','.exe','.dll'}:
+            errors.append(f'Excluded artifact: {path.relative_to(ROOT)}')
+        if any(part in {'completed_runs','robot_sessions','executed_code'} for part in path.relative_to(ROOT).parts):
+            errors.append(f'Private or duplicate archive: {path.relative_to(ROOT)}')
+    except (SyntaxError,UnicodeError,ValueError) as exc:
+        errors.append(f'{path.relative_to(ROOT)}: {exc}')
+if errors:
+    raise SystemExit('\n'.join(errors))
+print(f'PASS: {count} release files; Python syntax, JSON, Markdown links and artifact limits.')

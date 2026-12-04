@@ -4,6 +4,4 @@ This snapshot does not grant a new blanket license to the whole project. Existin
 
 Dependencies are referenced, not vendored: Python, NumPy, SciPy, pandas, PyTorch, PyYAML, Bleak, pyserial, pytest, OpenCV, RealSense SDK/pyrealsense2, optional Ultralytics/YOLO, MediaPipe and OpenPose, ROS2, ros2_control and the user's Franka/Gazebo assets. Obtain these from their maintainers and check the licenses of the exact versions and model weights used. Some optional backends have materially different redistribution requirements.
 
-ULTRA-MoCap-related code under the legacy baseline does not include the dataset. Obtain permission/data upstream; do not interpret baseline scripts as a redistribution license for motion-capture data.
-
-The comparison video is supplied by the repository owner for this private research repository. No third-party footage or extra camera recordings were added. Publishing the repository publicly, redistributing the video, or granting an open-source license requires a separate review of rights, subject consent, model licenses and institution requirements.
+The three demonstration excerpts were supplied by the repository owner and reused from the thesis-defence package; provenance is listed in MEDIA.md. The dataset, signed consent forms, model weights, unrelated third-party images and full recordings are not distributed. Code permissions do not extend to footage or images of people. No repository visibility change is part of this update.

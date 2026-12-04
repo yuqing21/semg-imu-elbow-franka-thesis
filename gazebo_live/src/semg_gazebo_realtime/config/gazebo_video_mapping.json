@@ -1,0 +1,67 @@
+{
+  "enabled": true,
+  "simulation_only": true,
+  "ros_version": "Humble",
+  "controller_action": "/joint_trajectory_controller/follow_joint_trajectory",
+  "robot_joint_names": [
+    "fr3_joint1",
+    "fr3_joint2",
+    "fr3_joint3",
+    "fr3_joint4",
+    "fr3_joint5",
+    "fr3_joint6",
+    "fr3_joint7"
+  ],
+  "robot_home_positions_rad": [
+    0,
+    1.5707963267948966,
+    0,
+    0,
+    0,
+    3.141592653589793,
+    0.7853981633974483
+  ],
+  "human_shoulder_to_robot_joint": "fr3_joint2",
+  "human_elbow_to_robot_joint": "fr3_joint4",
+  "shoulder_sign": -1.0,
+  "elbow_sign": 1.0,
+  "shoulder_scale": 1.0,
+  "elbow_scale": 1.0,
+  "robot_joint_min_rad": [
+    -2.7437,
+    -1.7837,
+    -2.9007,
+    -3.0421,
+    -2.8065,
+    0.5445,
+    -3.0159
+  ],
+  "robot_joint_max_rad": [
+    2.7437,
+    1.7837,
+    2.9007,
+    1.81,
+    2.8065,
+    4.5169,
+    3.0159
+  ],
+  "robot_velocity_limits_rad_s": [
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.5,
+    1.5,
+    1.5
+  ],
+  "robot_acceleration_limits_rad_s2": [
+    4.0,
+    4.0,
+    4.0,
+    8.0,
+    8.0,
+    8.0,
+    8.0
+  ],
+  "note": "Simulation demonstration: forward horizontal home (joint2=pi/2, joint4=0); original human angles, shoulder_sign=-1 and elbow_sign=+1 raise both segments upward. Joint4 positive range extended only for this Gazebo demonstration."
+}

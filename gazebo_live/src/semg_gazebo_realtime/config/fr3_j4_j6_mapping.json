@@ -1,0 +1,67 @@
+{
+  "enabled": true,
+  "simulation_only": true,
+  "ros_version": "Humble",
+  "controller_action": "/joint_trajectory_controller/follow_joint_trajectory",
+  "robot_joint_names": [
+    "fr3_joint1",
+    "fr3_joint2",
+    "fr3_joint3",
+    "fr3_joint4",
+    "fr3_joint5",
+    "fr3_joint6",
+    "fr3_joint7"
+  ],
+  "robot_home_positions_rad": [
+    -0.0356755877556,
+    0.0156874482647,
+    -0.11088052622,
+    -2.9670597283903604,
+    -0.0738906284653,
+    2.9670597283903604,
+    0.723628304103
+  ],
+  "human_shoulder_to_robot_joint": "fr3_joint4",
+  "human_elbow_to_robot_joint": "fr3_joint6",
+  "shoulder_sign": 1.0,
+  "elbow_sign": 1.0,
+  "shoulder_scale": 1.0,
+  "elbow_scale": 1.0,
+  "robot_joint_min_rad": [
+    -2.7437,
+    -1.7837,
+    -2.9007,
+    -3.0421,
+    -2.8065,
+    0.5445,
+    -3.0159
+  ],
+  "robot_joint_max_rad": [
+    2.7437,
+    1.7837,
+    2.9007,
+    -0.1518,
+    2.8065,
+    4.4505895925855405,
+    3.0159
+  ],
+  "robot_velocity_limits_rad_s": [
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.5,
+    1.5,
+    1.5
+  ],
+  "robot_acceleration_limits_rad_s2": [
+    4.0,
+    4.0,
+    4.0,
+    8.0,
+    8.0,
+    8.0,
+    8.0
+  ],
+  "note": "Simulation-only mirror of Nov19 J4/J6 mapping; no connection to hardware. J6<=255deg. Base/world orientation belongs to the old Gazebo scene."
+}

@@ -1,0 +1,52 @@
+mode: hardware
+subject: "1"
+session: "1"
+trial: auto
+split: train
+
+serial_port: COM5
+baud: 115200
+imu1_address:
+imu2_address:
+scan_timeout: 60
+scan_attempts: 4
+marker_pause_after_s: 2.0
+pose_pause_after_s: 2.0
+pause_on_pose_loss: false
+require_pose_before_action: false
+
+camera_fps: 30
+depth_video_fps: 10
+live_preview_fps: 10
+pose_backend: yolo_pose
+yolo_model_path: ./models/yolo26n-pose.pt
+yolo_minimum_confidence: 0.20
+yolo_maximum_prediction_frames: 15
+yolo_image_size: 320
+openpose_model_folder: ./third_party/openpose/v1.7.0/openpose/models
+openpose_minimum_confidence: 0.35
+openpose_maximum_jump_px: 90.0
+quaternion_rate: 40
+fusion_rate: 40
+maximum_imu_age: 0.08
+minimum_semg_rate: 420
+minimum_quaternion_rate: 20
+minimum_imu_rate: 45
+minimum_camera_rate: 15
+minimum_camera_valid_ratio: 0.80
+maximum_camera_gap: 2.00
+maximum_short_gap_interpolation_s: 0.35
+
+point_tracking: yolo26_pose_gpu_right_arm_kalman_rgbd
+imu_orientation_source: direct_device_quaternion_register_0x51_wxyz
+
+sets_per_action: 3
+repetitions_per_set: 10
+countdown_seconds: 3
+move_seconds: 2
+hold_seconds: 0.5
+return_seconds: 2
+rest_seconds: 0.5
+between_sets_seconds: 20
+
+output_root: ./NNtrain/data/raw/self_recorded_3d

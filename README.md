@@ -1,54 +1,85 @@
-# Four-channel sEMG–IMU elbow reconstruction and Franka simulation demo
+# Wearable elbow estimation and Franka FR3 control
 
-硕士毕设工程：使用 **四路 sEMG（CH1、CH2、CH4、CH6）＋上臂 IMU 的三轴加速度、三轴角速度**重建上肢角度，提供 Windows 实时显示、独立 RGB-D 相机参考对比、离线轨迹整理及 ROS2 仿真接口。
+Four proximal **sEMG envelopes + one upper-arm IMU** estimate continuous elbow flexion while leaving the forearm uninstrumented. A PyTorch temporal fusion model feeds a live visualization application, a ROS 2 / Gazebo bridge, and a separate C++ controller for buffered execution on a physical Franka Research 3.
 
-这是 2026-10-15 整理的**源码发布快照**，不是可直接双击运行的 Windows 安装包。工作工程与已有 `.exe` 未被覆盖。
+MSc Robotics project, **Yuqing Liu, University of Twente, 2026**.
 
-## 对比视频
+## Demonstrations
 
-[![Depth-camera / Gazebo comparison](media/demo_preview.jpg)](media/franka_depth_comparison_10_actions.mp4)
+| Stored-trajectory replay | Live wearable input in Gazebo | Physical FR3 buffered execution |
+|---|---|---|
+| ![Stored replay](media/replay.gif) | ![Live Gazebo](media/live_gazebo.gif) | ![Physical buffered execution](media/physical_fr3.gif) |
+| [Video](media/replay.mp4) | [Video](media/live_gazebo.mp4) | [Video](media/physical_fr3.mp4) |
 
-[下载/播放完整视频（75.3 秒）](media/franka_depth_comparison_10_actions.mp4)
+These excerpts come from the thesis-defence media. Physical playback preserves the delay between the operator and the queued robot motion. [Clip provenance and interpretation](docs/MEDIA.md).
 
-视频为作者提供的深度相机与 Franka/Gazebo **离线对比演示**。“10 actions”是该视频的片段数量，不代表十种训练动作类别，也不证明实时机器人闭环控制、控制精度或安全性。
+## System
 
-## 从哪里看
+```mermaid
+flowchart LR
+  S[4-channel sEMG + upper-arm IMU] --> P[Alignment and quality checks]
+  P --> N[Temporal fusion model]
+  D[Fixed RGB-D camera] -. training labels .-> N
+  N --> O[Selected shoulder / elbow outputs]
+  O --> G[Local UDP / ROS 2 / Gazebo J2 and J4]
+  O --> T[UDP over Tailscale]
+  T --> H[Herbert: packet checks and trajectory buffer]
+  H --> C[Local C++ control / FR3 J4 and J6]
+  D -. evaluation reference .-> E[Separate estimation and execution metrics]
+  G --> E
+  C --> E
+```
 
-| 目录 | 内容与边界 |
+The network combines learnable activation states, multiscale temporal convolutions, reciprocal lag-restricted cross-attention, feature-wise gating, and a three-layer Transformer. The final fusion model has **780,436 parameters**. Shoulder/elbow and auxiliary wrist-coordinate heads share the representation. Robot control uses the declared shoulder/elbow outputs; it does not use auxiliary XYZ for Cartesian control.
+
+## Results
+
+| Evaluation | Result | Comparison |
+|---|---|---|
+| Complete-trial validation | **3.60°** fusion / 4.03° IMU / 14.77° sEMG | Elbow MAE, 216 validation trials from participants also represented in training |
+| Matched context, 41,542 frames | 3.60° complete-trial / 9.70° observed-history | Same checkpoint, references and scored frames |
+| Stored Gazebo replay | 10 completed replays, two action categories | Camera–robot shoulder/elbow MAE: 5.10° / 12.63° |
+| Live Gazebo, A01–A04 | 1.46–2.98° | Robot elbow feedback versus rate-limited bridge target |
+| Live Gazebo, A01–A03 | 7.77° / 10.50° / 16.93° | Full-interval robot elbow versus camera reference |
+| Physical FR3, S01–S03 | 2.65° / 2.96° / 3.00° | Robot elbow versus buffered goal |
+| Physical output/reference agreement | 8.88° / 7.01° / 7.44° | Selected output versus each set's camera-reference convention |
+
+The study collected **1,080 trials from four participants and nine motions**, using 864 training and 216 validation trials. Validation also selected the checkpoint. Complete-trial attention can access future samples. Observed-history deployment restricts the available input but does not retrain the network causally. Physical experiments demonstrate online acquisition and transfer followed by buffered execution, rather than simultaneous human–robot tracking. Active-flexion camera disagreement is larger than full-interval averages. [Evaluation definitions](docs/RESULTS.md).
+
+## Repository map
+
+| Directory | Role |
 |---|---|
-| `model_training/` | 当前四通道模型的数据准备、完整 trial 训练、单模态对照、推理代码；保留训练配置和汇总指标，不含数据及权重。 |
-| `realtime_device_package/` | 当前 Windows 实时程序源码：传感器输入、模型推理、IMU 参考姿态、肘角标定、滤波、三维示意及日志。 |
-| `semg_franka_sim/` | Ubuntu 22.04 / ROS2 Humble 目标接口包；默认禁止发送关节命令，关节映射保留空模板。 |
-| `offline_trajectory_tools/` | 既有日志切分、平滑和离线目标导出工具；真实轨迹文件未上传。 |
-| `arm_motion_analysis/` | 对齐日志与相机参考，分别计算全段、上升和下落误差的分析程序。 |
-| `semg_imu_recorder/`, `single_person_3d_recorder/`, `multimodal_dataset_recorder/` | 采集与相机参考工具；包含历史通用采集能力，不等同于当前模型的输入数量。 |
-| `imu_quaternion_reader/`, `depth_ground_truth_validator/`, `recording_preflight_check/` | IMU 协议、相机参考验证及录制前质量检查。 |
-| `cali/src/msc_cali/` | 采集/相机工具所依赖的一方代码；不包含外部机器人工作区、模型或标定结果。 |
-| `NNtrain/` | 早期可复用训练框架与公开数据基线代码，**不要与当前 `model_training/` 的实验结果混用**。 |
+| `model_training/` | Final four-channel training pipeline, modality controls, runtime definitions and aggregate configuration/metrics |
+| `realtime_device_package/` | Windows wearable inference, reference handling, filtering, display and logging |
+| `multimodal_dataset_recorder/`, `single_person_3d_recorder/`, `semg_imu_recorder/` | Acquisition, recorded-trial packaging and reference capture |
+| `imu_quaternion_reader/`, `depth_ground_truth_validator/`, `recording_preflight_check/` | Device protocol and acquisition QC |
+| `gazebo_live/` | Linux inference interface, local UDP bridge, mapping, ROS 2 launch and tests |
+| `gazebo_replay/` | Stored-trajectory simulation launch, replay and comparison tools |
+| `franka_live_20261120/` | Windows sender, Herbert receiver, C++ trajectory queue/controller and offline tests |
+| `franka_control_20261119_v3/` | Seven-joint homing/planning dependency used by the physical launcher |
+| `arm_motion_analysis/`, `analysis/` | Reference pairing and experiment-analysis scripts |
+| `NNtrain/src/`, `cali/src/` | Supporting first-party libraries required by acquisition code |
 
-先读 [复现与运行说明](docs/REPRODUCTION_ZH.md)，再看 [系统与模型说明](docs/ARCHITECTURE_ZH.md) 和 [发布范围与已知限制](docs/RELEASE_SCOPE_ZH.md)。
+Historical path names remain where imports depend on them. Old standalone experiments, duplicate release bundles, executables, caches, datasets and checkpoints are excluded from this release. The necessary final-model import graph and the separate Linux/Windows deployment variants are retained.
 
-## 重要限制
+## Start here
 
-- 不含原始/处理后个人数据、逐帧日志、真实轨迹、虚拟环境、临时构建、`.exe` 和训练权重；设备蓝牙地址已清空。需自行准备合法数据、可信 checkpoint 和设备配置。
-- 当前 checkpoint 的训练配置为完整 trial、`causal=false`；实时端只取已观测历史窗口的最后一点，**不能据此称为经过因果训练的网络**。离线验证和实时演示指标不可混用。
-- 相机参考有自身的置零、姿态估计和时间对齐误差，不应被当作无误差的实验室动作捕捉真值。默认预测不输入相机角度；相机辅助动态 90° 标定时会使用相机参考。
-- 上臂固定时，仅靠上臂 IMU 不足以唯一观测肘部静态姿态；肌电在保持时衰减也会影响肘角。滤波不能恢复不存在的信息。
-- **本机未找到视频所用 Ubuntu 端最终机器人映射、Gazebo world、URDF 及控制器配置。** 本仓库 ROS2 包是接口/安全处理模板，不是视频场景的一键复现包；需补充实际仿真工程。
-- 腕部 XYZ 辅助输出在代码中保留，不宣称已经完成稳定任意三维运动重建；三维人体示意也不是全关节测量结果。
+1. [Install, data contracts and offline checks](docs/SETUP.md)
+2. [Herbert control architecture and operation](docs/HERBERT.md)
+3. [Gazebo setup and mappings](docs/GAZEBO.md)
+4. [Results and experiment definitions](docs/RESULTS.md)
+5. [Release validation](docs/VALIDATION.md)
+6. [中文项目导读](docs/README_ZH.md)
 
-## 最小检查（不连接硬件）
-
-Python 依赖环境准备好后，在仓库根目录执行：
-
-```text
+```bash
 python scripts/verify_release.py
 python scripts/check_core.py
 python model_training/training/src/train_newdata.py --check
 ```
 
-训练环境依赖见 `model_training/requirements-training.txt`；测试另需 `pytest`、`PyYAML`。Windows 实时端使用 Tkinter；相机需额外依赖及合法取得的姿态模型。上面的检查不代表真实设备、ROS2 或 Gazebo 已通过端到端验证。完整回归存在未解决的测试问题，见 [本次验证记录](docs/VALIDATION_ZH.md)；这不是全绿的稳定版发布。
+These checks do not start a robot or sensor. Supply dependencies first as described in SETUP. Data, trained weights, exact host configuration and external Gazebo robot assets are not included. Hardware entry points retain explicit execution gates. In this export, former Tailscale addresses are replaced with loopback defaults and Bluetooth identifiers are blank.
 
-## 使用与许可
+## Source and dependencies
 
-这是私人研究仓库，尚未为整个仓库选择统一开源许可；不要默认获得对所有代码、视频及外部模型的再分发授权。保留各组件已有声明，第三方依赖不随仓库复制，见 [依赖说明](docs/THIRD_PARTY_NOTICES.md)。
+This is a curated research-code release, updated 4 December 2026. Working experiment archives remain outside this repository. No new blanket open-source license is granted; existing component notices apply. External libraries, robot assets and model weights must be obtained from their maintainers. See [third-party notices](docs/THIRD_PARTY_NOTICES.md).

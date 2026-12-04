@@ -36,10 +36,19 @@ def test_batched_inference_preserves_every_input_and_full_context():
     assert all(len(x)<=200 for x in calls)
 
 
-def test_invalid_frame_inside_batch_resets_history_even_when_last_frame_valid():
+def test_short_invalid_gap_inside_batch_is_marked_in_history():
     d=decoder()
     d.push_batch([(j*.025,np.zeros(10),True) for j in range(200)])
     result=d.push_batch([(5.,np.zeros(10),False),(5.025,np.ones(10),True)])
+    assert result['valid'] and result['buffer_frames']==200
+    assert result['history_held_frames']==1
+
+
+def test_long_invalid_gap_inside_batch_resets_history():
+    d=decoder()
+    d.push_batch([(j*.025,np.zeros(10),True) for j in range(200)])
+    result=d.push_batch([(5.+j*.025,np.zeros(10),False) for j in range(5)]
+                        + [(5.125,np.ones(10),True)])
     assert not result['valid'] and result['buffer_frames']==1
 
 

@@ -22,7 +22,7 @@ def main() -> int:
     parser.add_argument("--shoulder", type=float, required=True)
     parser.add_argument("--elbow", type=float, required=True)
     parser.add_argument("--confidence", type=float, default=1.0)
-    parser.add_argument("--host", default="100.68.210.77")
+    parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8766)
     args = parser.parse_args()
     started = time.time()

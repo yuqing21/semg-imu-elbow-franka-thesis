@@ -1,0 +1,11 @@
+{
+  "schema": "franka-user-positioned-reference/v1",
+  "reference_label": "new_zero_rounded_J4_minus170_J6_plus170",
+  "source_record": "robot_sessions/20261119/reference_zero_165157.json",
+  "source_timestamp": "2026-11-19T16:51:57+01:00",
+  "q_rad": [-0.0356755877556,0.0156874482647,-0.11088052622,-2.9670597283903604,-0.0738906284653,2.9670597283903604,0.723628304103],
+  "rounded_joints_deg": {"J4": -170, "J6": 170},
+  "other_five_joints": "exactly retained from user-confirmed zero at 16:51:57; J4/J6 rounded to explicitly requested -170/+170 degrees",
+  "direction_reference_record": "reference_shoulder90_elbow90_164951.json",
+  "note": "User-selected reference. Returning to this pose is a separate explicitly confirmed seven-joint operation, not automatic on startup and not yet physically validated."
+}

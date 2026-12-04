@@ -37,3 +37,27 @@ def test_single_valid_frame_accepted_and_non_gt_peak_excluded():
 def test_single_frame_model_spike_is_selected_as_requested():
     a,_=select_dynamic_ninety([sample(0,60),sample(.05,150),sample(.1,60)])
     assert a.model_deg==150
+
+
+def test_camera_axes_offset_does_not_reject_zeroed_imu_reference():
+    record=dict(sample(1,50,shoulder=22),imu_shoulder_deg=2.)
+    anchor,evidence=select_dynamic_ninety([record],shoulder_field='imu_shoulder_deg')
+    assert anchor.model_deg==50
+    assert evidence['upper_arm_reference_field']=='imu_shoulder_deg'
+    assert evidence['selected_frames'][0]['gt_shoulder_deg']==22  # Raw camera remains untouched.
+
+
+@pytest.mark.parametrize('imu,elbow,alignment',[(None,90,0),(21,90,0),(0,60,0),(0,90,.1)])
+def test_imu_reference_still_rejects_motion_missing_camera90_or_bad_alignment(imu,elbow,alignment):
+    record=dict(sample(1,50,gt=elbow,shoulder=0,dt=alignment),imu_shoulder_deg=imu)
+    with pytest.raises(ValueError):select_dynamic_ninety([record],shoulder_field='imu_shoulder_deg')
+
+
+def test_camera_elbow_only_policy_records_upper_arm_without_gating():
+    record=dict(sample(1,50,shoulder=22),imu_shoulder_deg=23.)
+    anchor,evidence=select_dynamic_ninety([record],shoulder_field=None)
+    assert anchor.model_deg==50
+    assert evidence['upper_arm_max_deg'] is None
+    assert evidence['selected_frames'][0]['imu_shoulder_deg']==23.
+    with pytest.raises(ValueError):
+        select_dynamic_ninety([dict(record,gt_elbow_deg=70.)],shoulder_field=None)

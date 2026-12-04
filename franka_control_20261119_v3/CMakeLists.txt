@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.10)
+project(franka_offline_replay LANGUAGES CXX)
+find_package(Franka 0.13 REQUIRED)
+add_executable(franka_offline_replay replay.cpp)
+target_compile_features(franka_offline_replay PRIVATE cxx_std_14)
+target_compile_options(franka_offline_replay PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(franka_offline_replay PRIVATE Franka::Franka)

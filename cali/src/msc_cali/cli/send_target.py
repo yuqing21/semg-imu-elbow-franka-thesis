@@ -24,7 +24,7 @@ def main() -> int:
     source.add_argument("--camera-point", nargs=3, type=float, metavar=("X", "Y", "Z"))
     parser.add_argument("--transform", type=Path, help="Required when --camera-point is used")
     parser.add_argument("--confidence", type=float, default=1.0)
-    parser.add_argument("--host", default="100.68.210.77")
+    parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
 

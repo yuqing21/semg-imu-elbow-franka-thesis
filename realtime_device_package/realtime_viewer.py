@@ -105,7 +105,6 @@ class RealtimeViewer:
         self.requested_duration = 10.0
         self.gt_process = None
         self.gt_output_dir = None
-        self.gt_zero_requested = False
         self.gt_matcher = GroundTruthMatcher()
         self.gt_pending = deque(maxlen=400)
         self.gt_elbows = deque(maxlen=400)
@@ -193,7 +192,7 @@ class RealtimeViewer:
         gt_row = ttk.Frame(visual)
         gt_row.pack(fill="x", pady=(0, 5))
         ttk.Button(gt_row, text="连接深度相机", command=self._start_gt).pack(side="left")
-        ttk.Button(gt_row, text="相机下垂置零", command=self._zero_gt).pack(side="left", padx=4)
+        # Realtime camera reference now starts automatically without baseline zero.
         ttk.Button(gt_row, text="停止相机", command=self._stop_gt).pack(side="left")
         self.gt_value = tk.StringVar(value="GT未连接 · 仅比较，不参与推理/标定")
         ttk.Label(visual, textvariable=self.gt_value, wraplength=950).pack(fill="x", pady=(0, 5))
@@ -249,9 +248,6 @@ class RealtimeViewer:
         try:
             project = APP_DIR.parents[1] if getattr(sys, "frozen", False) else ROOT.parent
             python = project / "NNtrain/.venv/Scripts/python.exe"
-            # Source export: do not require the original workstation's venv layout.
-            if not getattr(sys, "frozen", False) and not python.is_file():
-                python = Path(sys.executable)
             script = project / "realtime_device_package/ground_truth_worker.py"
             if not python.is_file() or not script.is_file():
                 raise RuntimeError("缺少现有工程的相机运行环境")
@@ -261,7 +257,6 @@ class RealtimeViewer:
                 self.session_log._manifest('recording')
                 self.session_log.event(dict(event='ground_truth_connection',timestamp_s=time.monotonic(),directory=str(self.gt_output_dir)))
             self.gt_matcher = GroundTruthMatcher()
-            self.gt_zero_requested = False
             self.gt_pending.clear()
             self.gt_process = subprocess.Popen([str(python), str(script), "--output-dir", str(self.gt_output_dir)],
                 cwd=str(project), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -287,18 +282,6 @@ class RealtimeViewer:
         except Exception as exc:
             messagebox.showerror("相机启动失败", str(exc))
 
-    def _zero_gt(self) -> None:
-        if self.gt_process is None or self.gt_process.poll() is not None:
-            messagebox.showinfo("相机置零", "请先连接深度相机")
-            return
-        if self.gt_zero_requested:
-            messagebox.showinfo("相机置零", "本次相机零位已经请求；如需重标定，请先停止相机再重新连接。")
-            return
-        if messagebox.askyesno("相机独立置零", "请躯干直立、右臂自然下垂、肘伸直，保持3秒。\n此操作仅设置相机参考，不修改模型标定。确认开始？"):
-            self.gt_output_dir.mkdir(parents=True, exist_ok=True)
-            (self.gt_output_dir / "zero").touch()
-            self.gt_zero_requested = True
-
     def _stop_gt(self) -> None:
         if self.gt_process is not None and self.gt_process.poll() is None:
             self.gt_output_dir.mkdir(parents=True, exist_ok=True)
@@ -312,7 +295,7 @@ class RealtimeViewer:
                 and self.dynamic_start <= timestamp <= self.dynamic_end
                 and phase == 'capture_ninety'
                 and int(result.get('buffer_frames',0)) >= MODEL_CONTEXT_FRAMES
-                and result.get('result_latency_ms',float('inf')) <= 100):
+                and result.get('result_latency_ms',float('inf')) <= getattr(self,'dynamic_result_max_age_ms',100)):
                 self.dynamic_pairs.append(dict(record))
             record.update(phase=phase, filter=self.filter_var.get(),
                           ground_truth_directory=str(self.gt_output_dir),
@@ -526,7 +509,7 @@ class RealtimeViewer:
         process = getattr(self, 'gt_process', None)
         if (process is None or process.poll() is not None or not samples
             or now - samples[-1]['timestamp_s'] > .5 or not samples[-1].get('valid')):
-            messagebox.showinfo('需要有效深度参考', '请先连接深度相机并完成下垂置零，确保右肩、肘、腕可见且GT有效，再记录动态90°参考。')
+            messagebox.showinfo('需要有效深度参考', '请先连接深度相机，确保右肩、肘、腕可见且参考角度有效，再记录动态90°参考；无需相机置零。')
             return
         if not messagebox.askyesno('相机确认的动态90°标定', '先回到右臂自然下垂、肘伸直。\n确认后保持5秒，界面提示后在8秒内屈肘到真实90°；上臂不要抬起。\n仅在相机85～95°的有效配对中取模型单帧最大值，不要求连续3帧。\n单帧峰值可能受尖峰影响；标定不能阻止保持时掉角。\n是否开始？'):
             return
@@ -549,7 +532,9 @@ class RealtimeViewer:
 
     def _finish_dynamic_ninety(self) -> None:
         try:
-            anchor, evidence = select_dynamic_ninety(self.dynamic_pairs)
+            anchor, evidence = select_dynamic_ninety(self.dynamic_pairs,
+                shoulder_field=getattr(self,'dynamic_shoulder_field','gt_shoulder_deg'),
+                elbow_field=getattr(self,'dynamic_elbow_field','gt_elbow_deg'))
             calibration = TwoPointElbowCalibration.fit(self.elbow_zero_anchor, anchor, allow_single_ninety=True)
         except ValueError as exc:
             self.dynamic_ninety = False
@@ -562,10 +547,16 @@ class RealtimeViewer:
         record = {**calibration.as_record(), 'timestamp_s':time.monotonic(),
             'calibration_revision':self.calibration_revision,'mode':'LIVE',
             'imu_zero_vector':self.imu_zero_vector,'orientation_zero_wxyz':self.orientation_zero,
-            'dynamic_evidence':evidence,'sampling_start_s':self.dynamic_start,'sampling_end_s':self.dynamic_end}
+            'dynamic_evidence':evidence,'sampling_start_s':self.dynamic_start,
+            'sampling_end_s':min(self.dynamic_end,time.monotonic()),'sampling_maximum_end_s':self.dynamic_end}
         record['reference'].update(source='zero_user_confirmed; ninety_depth_camera_confirmed_dynamic',
-            ninety_source='depth_baseline_relative_filtered',zero_source='user_confirmed_straight_pose',
+            ninety_source='depth_camera_axes_no_zero_filtered',
+            zero_source='automatic_downward_pose' if getattr(self,'auto_flow',None) is not None else 'user_confirmed_straight_pose',
             nominal_ninety_deg=90, accepted_camera_band_deg=[85,95])
+        if getattr(self,'dynamic_elbow_field','gt_elbow_deg')=='gt_elbow_relative_deg':
+            record['reference'].update(source='stationary_start_and_camera_relative90_dynamic',
+                ninety_source='camera_start_relative_filtered',anatomical_angle_accuracy_verified=False,
+                camera_start_reference=self.camera_zero.as_record())
         self._write_display_log(record)
         if self.display_log_path is not None:
             export_path = self.display_log_path.with_suffix('.calibration.json')
@@ -871,19 +862,16 @@ class RealtimeViewer:
             self.shoulder_filter.reset()
             self.elbow_filter.reset()
         orientation = message.get('imu_orientation_wxyz')
-        if self.orientation_zero is not None and orientation is None:
-            self.valid_value.set('IMU姿态过期')
+        orientation_missing = self.orientation_zero is not None and orientation is None
+        if orientation_missing:
             self.orientation_smoothed = None
-            self.shoulder_filter.reset()
-            self.elbow_filter.reset()
-            self._write_display_log({"timestamp_s": timestamp, "valid": False, "model_valid": True, "reason": "stale_imu_orientation", "model_elbow_deg": model_elbow, "phase": self.phase})
-            return
+            self._write_display_log({"timestamp_s": timestamp, "event": "3d_orientation_missing", "angles_valid": True, "reason": "stale_imu_orientation_visual_only", "model_elbow_deg": model_elbow, "phase": self.phase})
         source = "two_point_calibrated_model" if self.elbow_calibration else "uncalibrated_model_raw"
         unconstrained_elbow = elbow
         elbow = max(0.0, elbow)
         control_elbow = self.elbow_control.update(timestamp, elbow)
         self.control_value.set(f'肘控制目标：{control_elbow:.1f}° · 演示平滑输出，60°/s、180°/s²；非模型原值')
-        self.valid_value.set("已标定" if self.elbow_calibration else "未标定原值")
+        self.valid_value.set("角度有效 · 3D方位缺失" if orientation_missing else ("已标定" if self.elbow_calibration else "未标定原值"))
         self._write_display_log({"timestamp_s": timestamp, "valid": True, "filter": preset, "model_elbow_deg": model_elbow, "calibrated_elbow_deg": calibrated_elbow, "elbow_source": source, "calibration_revision": self.calibration_revision if self.elbow_calibration else None, "raw_shoulder_deg": raw_shoulder, "raw_elbow_deg": raw_elbow, "filtered_shoulder_deg": shoulder, "unconstrained_filtered_elbow_deg":unconstrained_elbow,"filtered_elbow_deg": elbow,"control_elbow_deg":control_elbow,"control_velocity_deg_s":self.elbow_control.velocity,"control_max_speed_deg_s":60.,"control_max_acceleration_deg_s2":180., "buffer_frames": result.get("buffer_frames", 0), "phase": self.phase})
         # The schematic uses display angles; all original model XYZ stays in the raw log.
         forearm_angle = math.radians(shoulder + control_elbow)
@@ -893,7 +881,7 @@ class RealtimeViewer:
             -UPPER_ARM_M * math.cos(math.radians(shoulder)) - FOREARM_M * math.cos(forearm_angle),
         )
         elbow_xyz = (0.0, UPPER_ARM_M * math.sin(math.radians(shoulder)), -UPPER_ARM_M * math.cos(math.radians(shoulder)))
-        if self.orientation_zero is not None:
+        if self.orientation_zero is not None and orientation is not None:
             if self.orientation_smoothed is None:
                 self.orientation_smoothed = orientation
             else:
@@ -903,7 +891,7 @@ class RealtimeViewer:
                 qnorm = math.sqrt(sum(v*v for v in q))
                 self.orientation_smoothed = tuple(v/qnorm for v in q)
             elbow_xyz, wrist = arm_points(self.orientation_zero, self.orientation_smoothed, control_elbow, UPPER_ARM_M, FOREARM_M)
-        self._write_display_log({'timestamp_s':timestamp,'event':'3d_pose','elbow_xyz_m':elbow_xyz,'wrist_xyz_m':wrist,'orientation_wxyz':orientation,'source':'imu_quaternion_and_smoothed_control_target' if self.orientation_zero else 'demo_control_planar','control_elbow_deg':control_elbow,'phase':self.phase})
+        self._write_display_log({'timestamp_s':timestamp,'event':'3d_pose','elbow_xyz_m':elbow_xyz,'wrist_xyz_m':wrist,'orientation_wxyz':orientation,'source':'imu_quaternion_and_smoothed_control_target' if self.orientation_zero and orientation is not None else 'angle_based_planar_fallback','orientation_valid':self.orientation_zero is not None and orientation is not None,'control_elbow_deg':control_elbow,'phase':self.phase})
         self.latest = dict(result)
         self.latest["shoulder_deg"] = shoulder
         self.latest["elbow_deg"] = elbow

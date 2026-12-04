@@ -8,7 +8,7 @@ from msc_cali.transport import JsonLineClient
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Ping the Herbert preview bridge over Tailscale.")
-    parser.add_argument("--host", default="100.68.210.77")
+    parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--timeout-s", type=float, default=3.0)
     args = parser.parse_args()

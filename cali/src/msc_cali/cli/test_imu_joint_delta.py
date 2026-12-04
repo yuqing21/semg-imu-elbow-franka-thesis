@@ -23,7 +23,7 @@ def trajectory(reference_deg: float, delta_deg: float, ramp_s: float, rate_hz: f
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Herbert J4 three-degree guarded test input")
-    parser.add_argument("--host", default="100.68.210.77")
+    parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8766)
     parser.add_argument("--reference-shoulder", type=float, default=45.0)
     parser.add_argument("--human-delta", type=float, default=30.0)

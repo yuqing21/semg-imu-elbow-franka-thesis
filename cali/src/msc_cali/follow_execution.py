@@ -15,9 +15,9 @@ class RemoteFollowExecutor(threading.Thread):
     def __init__(
         self,
         log_path: Path,
-        remote: str = "liuy@100.68.210.77",
+        remote: str = "liuy@127.0.0.1",
         robot_ip: str = "172.16.0.2",
-        helper: str = "/home/liuy/msc_thesis/bin/cartesian_follow_once",
+        helper: str = "/opt/semg-fr3/bin/cartesian_follow_once",
         standoff_m: float = 0.15,
         max_speed_m_s: float = 0.03,
         execute: bool = False,

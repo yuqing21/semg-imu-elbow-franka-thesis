@@ -8,6 +8,7 @@ tests do not require camera drivers.
 from __future__ import annotations
 
 import csv
+import math
 from collections import deque
 from dataclasses import dataclass
 from math import pi
@@ -354,10 +355,14 @@ class DepthAngleWorker(threading.Thread):
         video_fps: int = 10,
         preview_fps: float = 3.0,
         sample_callback: Any = None,
+        save_rgb: bool = False,
+        use_zero_calibration: bool = True,
     ) -> None:
         super().__init__(name="depth-angle-recorder", daemon=True)
         self.output_path = output_path
         self.depth_video_path = output_path.with_name("depth_video.mp4")
+        self.save_rgb = bool(save_rgb)
+        self.use_zero_calibration = bool(use_zero_calibration)
         self.started_monotonic = started_monotonic
         self.model_path = model_path
         self.fps = fps
@@ -400,6 +405,7 @@ class DepthAngleWorker(threading.Thread):
         self.recent_frame_monotonic: deque[float] = deque(maxlen=max(90, 4 * fps))
         self.baseline_shoulder_deg = 0.0
         self.baseline_elbow_deg = 0.0
+        self.preview_start_reference = None
         self.baseline_upper_direction = np.asarray((0.0, 1.0, 0.0), dtype=np.float64)
         self.baseline_forearm_direction = np.asarray((0.0, 1.0, 0.0), dtype=np.float64)
         self.summary = CameraSummary(0, 0, 0, None, None)
@@ -414,8 +420,26 @@ class DepthAngleWorker(threading.Thread):
 
     def request_zero_calibration(self) -> None:
         """要求预览线程在右臂自然下垂、肘伸直姿势下采集三秒相机零位。"""
+        if not self.use_zero_calibration:
+            raise RuntimeError('Camera zero is disabled for this reference session')
         self.zero_ready_event.clear()
         self.zero_request_event.set()
+
+    def set_preview_start_reference(self,shoulder_deg,elbow_deg):
+        """Display-only subtraction; measurement output and raw RGB stay intact."""
+        values=(float(shoulder_deg),float(elbow_deg))
+        if any(not math.isfinite(v) for v in values):raise ValueError('Nonfinite camera preview reference')
+        self.preview_start_reference=values
+
+    def preview_angles(self,shoulder,elbow):
+        reference=self.preview_start_reference
+        if reference is None:return shoulder,elbow,'RAW'
+        return shoulder-reference[0],elbow-reference[1],'START-REL'
+
+    def reference_angles(self,points):
+        if self.use_zero_calibration:
+            return baseline_relative_flexion_angles_deg(points,self.baseline_upper_direction,self.baseline_forearm_direction)
+        return baseline_relative_flexion_angles_deg(points,(0.,1.,0.),(0.,1.,0.))
 
     def disable_live_preview(self) -> None:
         """Stop GUI frame copies while keeping camera recording active."""
@@ -452,11 +476,15 @@ class DepthAngleWorker(threading.Thread):
         cv2: Any | None = None
         depth_writer: Any | None = None
         last_video_frame_monotonic = float("-inf")
+        rgb_recorder = None
         try:
             (
                 cv2, mp, PoseDepthTracker, OneEuroVectorFilter, deproject_pixel,
                 RealSenseConfig, RealSenseD435f,
             ) = _camera_dependencies(self.pose_backend)
+            if self.save_rgb:
+                from .rgb_video import RgbVideoRecorder
+                rgb_recorder = RgbVideoRecorder(self.output_path.parent,cv2,self.video_fps)
             if self.pose_backend == "mediapipe":
                 options = mp.tasks.vision.PoseLandmarkerOptions(
                     base_options=mp.tasks.BaseOptions(model_asset_path=str(self.model_path.resolve())),
@@ -546,6 +574,8 @@ class DepthAngleWorker(threading.Thread):
                             while not self.recording_event.is_set() and not self.stop_event.is_set():
                                 preview_frame = camera.capture()
                                 received = time.monotonic()
+                                if rgb_recorder is not None:
+                                    rgb_recorder.add(preview_frame.rgb,received,preview_frame.frame_number,preview_frame.camera_timestamp_ms)
                                 self.latest_frame_monotonic = received
                                 self.recent_frame_monotonic.append(received)
                                 timestamp_ms = max(
@@ -749,6 +779,8 @@ class DepthAngleWorker(threading.Thread):
                         while not self.stop_event.is_set():
                             frame = camera.capture()
                             received = time.monotonic()
+                            if rgb_recorder is not None:
+                                rgb_recorder.add(frame.rgb,received,frame.frame_number,frame.camera_timestamp_ms)
                             self.latest_frame_monotonic = received
                             self.recent_frame_monotonic.append(received)
                             timestamp_s = received - self.started_monotonic
@@ -851,13 +883,7 @@ class DepthAngleWorker(threading.Thread):
                                                 points["right_elbow"],
                                                 points["right_wrist"],
                                             )
-                                        shoulder_raw, elbow_raw = (
-                                            baseline_relative_flexion_angles_deg(
-                                                points,
-                                                self.baseline_upper_direction,
-                                                self.baseline_forearm_direction,
-                                            )
-                                        )
+                                        shoulder_raw, elbow_raw = self.reference_angles(points)
                                         shoulder = shoulder_angle_filter.update(shoulder_raw, received)
                                         elbow = elbow_angle_filter.update(elbow_raw, received)
                                         valid_count += 1
@@ -914,11 +940,15 @@ class DepthAngleWorker(threading.Thread):
                                     (16, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.75,
                                     (0, 220, 0) if valid else (0, 0, 255), 2,
                                 )
+                                display_shoulder,display_elbow,display_basis=self.preview_angles(shoulder,elbow) if valid else (0.,0.,'ANGLE')
                                 angle_text = (
                                     "Shoulder: -- | Elbow: --"
                                     if not valid
-                                    else f"Shoulder: {shoulder:5.1f} deg | Elbow: {elbow:5.1f} deg"
+                                    else f"{display_basis} Shoulder: {display_shoulder:5.1f} | Elbow: {display_elbow:5.1f} deg"
                                 )
+                                if self.preview_start_reference is not None and valid:
+                                    cv2.putText(preview,f"RAW Shoulder: {shoulder:.1f} | Elbow: {elbow:.1f}",
+                                        (16,86),cv2.FONT_HERSHEY_SIMPLEX,.52,(220,220,220),1)
                                 cv2.putText(
                                     preview, angle_text, (16, 60),
                                     cv2.FONT_HERSHEY_SIMPLEX, 0.70,
@@ -943,7 +973,7 @@ class DepthAngleWorker(threading.Thread):
                                     "shoulder_raw_deg": float(shoulder_raw) if valid else None,
                                     "elbow_raw_deg": float(elbow_raw) if valid else None,
                                     "wrist_rel_xyz_m": [float(points['right_wrist'][i]-points['right_shoulder'][i]) for i in range(3)] if valid else None,
-                                    "reference": "depth_baseline_relative_filtered",
+                                    "reference": "depth_baseline_relative_filtered" if self.use_zero_calibration else "depth_camera_axes_no_zero_filtered",
                                 })
                             for name in JOINT_INDICES:
                                 values.extend(points.get(name, ["", "", ""]))
@@ -970,6 +1000,12 @@ class DepthAngleWorker(threading.Thread):
             self.failure = error
             self.ready_event.set()
         finally:
+            if rgb_recorder is not None:
+                try:
+                    rgb_recorder.close()
+                except Exception as error:
+                    if self.failure is None:
+                        self.failure = error
             if depth_writer is not None:
                 depth_writer.release()
             if self.show_preview and not self.embedded_preview and cv2 is not None:

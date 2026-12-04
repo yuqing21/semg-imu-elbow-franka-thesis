@@ -11,6 +11,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import realtime_viewer as viewer_module
 from angle_filter import AngleKalman
+from control_target import ElbowControlTarget
 from realtime_viewer import RealtimeViewer, chart_bounds
 
 
@@ -32,7 +33,7 @@ class Value:
 @pytest.fixture
 def viewer(monkeypatch, tmp_path):
     obj = RealtimeViewer.__new__(RealtimeViewer)
-    for name in ("status_var", "calibration_var", "valid_value", "shoulder_value", "elbow_value", "model_elbow_value", "fps_value", "capture_zero_button", "capture_ninety_button", "begin_action_button", "skip_calibration_button"):
+    for name in ("status_var", "calibration_var", "valid_value", "shoulder_value", "elbow_value", "model_elbow_value", "control_value", "fps_value", "capture_zero_button", "capture_ninety_button", "begin_action_button", "skip_calibration_button"):
         setattr(obj, name, Value())
     obj.zero_var = Value("1")
     obj.filter_var = Value("关闭")
@@ -51,6 +52,7 @@ def viewer(monkeypatch, tmp_path):
     obj.calibration_revision = 0
     obj.shoulder_filter = AngleKalman()
     obj.elbow_filter = AngleKalman()
+    obj.elbow_control = ElbowControlTarget()
     obj.action_started_timestamp = None
     obj.action_started_wall = None
     obj.action_countdown_until = 0.0

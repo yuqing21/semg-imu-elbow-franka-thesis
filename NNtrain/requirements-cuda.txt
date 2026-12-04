@@ -1,5 +1,0 @@
-# Install this file first. The official PyTorch CUDA wheel includes the runtime;
-# a system-wide CUDA Toolkit is not required for this project.
---index-url https://download.pytorch.org/whl/cu126
-torch==2.13.0+cu126
-

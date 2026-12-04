@@ -272,7 +272,7 @@ async def run(args: argparse.Namespace) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="双IMU实时驱动Herbert J4/J6输入")
     parser.add_argument("--mode", choices=("raw", "model"), required=True)
-    parser.add_argument("--host", default="100.68.210.77")
+    parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8766)
     parser.add_argument("--imu1-address", default=DEFAULT_IMU1_ADDRESS)
     parser.add_argument("--imu2-address", default=DEFAULT_IMU2_ADDRESS)
